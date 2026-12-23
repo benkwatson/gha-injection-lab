@@ -1,1 +1,1 @@
-goargus canary v2
+goargus canary v3
