@@ -1,0 +1,22 @@
+name: POC goargus variant B (checkout+ref, no perms block)
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Analyze changes (vulnerable shape)
+        shell: bash
+        run: |
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          echo "PR_TITLE=[$PR_TITLE]"
+      - name: Canary check
+        if: always()
+        run: |
+          echo "## Canary" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/pwn-goargus.txt 2>/dev/null || echo NOCANARY >> "$GITHUB_STEP_SUMMARY"
