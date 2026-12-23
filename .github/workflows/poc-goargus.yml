@@ -1,0 +1,32 @@
+name: POC go-argus shape
+# Lab replica of kamalyes/go-argus .github/workflows/pr-auto-review-merge.yml
+# Deviation: gh pr diff / comment / verdict steps trimmed to the vulnerable
+# PR_TITLE/PR_BODY assignment; canary observation step added (if: always()).
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Repository
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Analyze changes (vulnerable shape)
+        shell: bash
+        run: |
+          PR_TITLE="${{ github.event.pull_request.title }}"
+          PR_BODY="${{ github.event.pull_request.body }}"
+          PR_AUTHOR="${{ github.event.pull_request.user.login }}"
+          echo "PR_TITLE=[$PR_TITLE]"
+          echo "title-len=${#PR_TITLE}"
+          echo "canary-file:$(cat /tmp/pwn-goargus.txt 2>/dev/null || echo none)"
+      - name: Canary check
+        if: always()
+        run: |
+          echo "## Canary" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/pwn-goargus.txt 2>/dev/null || echo NOCANARY >> "$GITHUB_STEP_SUMMARY"
