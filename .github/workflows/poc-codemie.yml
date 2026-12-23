@@ -1,0 +1,31 @@
+name: POC codemie shape
+# Lab replica of codemie-ai/codemie-code src/workflows/templates/github/code-ci.yml
+# Deviation: CLI install / claude run trimmed to the BASE_PROMPT assignment;
+# canary observation step added (if: always()).
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: read
+  issues: write
+jobs:
+  codemie:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Build prompt (vulnerable shape)
+        run: |
+          if [ "${{ github.event_name }}" == "issues" ]; then
+            BASE_PROMPT="Implement a fix for issue #${{ github.event.issue.number }}: ${{ github.event.issue.title }}
+
+          Issue Description:
+          ${{ github.event.issue.body }}"
+          fi
+          echo "prompt-len=${#BASE_PROMPT}"
+          echo "canary-file:$(cat /tmp/pwn-codemie.txt 2>/dev/null || echo none)"
+      - name: Canary check
+        if: always()
+        run: |
+          echo "## Canary" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/pwn-codemie.txt 2>/dev/null || echo NOCANARY >> "$GITHUB_STEP_SUMMARY"
