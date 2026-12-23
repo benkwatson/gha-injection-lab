@@ -1,0 +1,10 @@
+name: h4-pr-ci
+on:
+  pull_request:
+    types: [opened, synchronize]
+jobs:
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "h4 trigger workflow - head sha: ${{ github.event.pull_request.head.sha }}"
