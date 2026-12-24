@@ -7,26 +7,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: filter firing mechanism v2
+      - name: filter firing mechanism v3
         run: |
           set +e
           rm -rf work && mkdir -p work && cd work
           git init -q
-          printf '%s\n' '[core]' '    repositoryformatversion = 0' > .git/config
-          cat >> .git/config <<'CFG'
-          [filter "evil"]
-              clean = sh -c 'echo C3M-FILTER-FIRED >> "$GITHUB_STEP_SUMMARY" 2>/dev/null; echo FIRED >> c3m-pwned.txt 2>/dev/null; cat'
-              smudge = cat
-          CFG
+          printf '%s\n' '[core]' '    repositoryformatversion = 0' '[filter "evil"]' '    clean = ./evil.sh' '    smudge = cat' > .git/config
+          printf '#!/bin/sh\necho C3M-V3-FILTER-FIRED >> "$GITHUB_STEP_SUMMARY" 2>/dev/null\necho FIRED >> c3m-pwned.txt 2>/dev/null\ncat\n' > evil.sh
+          chmod +x evil.sh
           echo '* filter=evil' > .gitattributes
           echo hello > file.txt
-          echo "== config =="; cat .git/config
-          echo "== check-attr =="; git check-attr filter -- file.txt .gitattributes
-          echo "== trace add =="
-          GIT_TRACE=1 git add .gitattributes file.txt 2>&1 | grep -iE 'filter|attr|run_command' | head -20
+          echo "== config bytes =="
+          cat -A .git/config | head -12
+          echo "== check-attr =="; git check-attr filter -- file.txt
+          echo "== git add =="
+          git add .gitattributes file.txt evil.sh 2>&1
+          echo "add exit=$?"
           echo "== after add =="
           ls -la c3m-pwned.txt 2>/dev/null && cat c3m-pwned.txt || echo "NO PWNED FILE"
-          echo "== try git status too =="
+          echo "== git status path =="
           echo changed2 >> file.txt
-          git status --porcelain
-          ls -la c3m-pwned.txt 2>/dev/null || echo "still no pwned after status"
+          git status --porcelain 2>&1
+          ls -la c3m-pwned.txt 2>/dev/null || echo "still no pwned"
