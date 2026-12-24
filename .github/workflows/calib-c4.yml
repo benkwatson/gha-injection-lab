@@ -1,0 +1,27 @@
+name: CALIB C4 output env injection
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  attacker:
+    runs-on: ubuntu-latest
+    outputs:
+      val: ${{ steps.s.outputs.val }}
+    steps:
+      - id: s
+        run: |
+          {
+            echo 'val=LDTEST-fresh'
+            echo 'EVIL2=injected-extra-output'
+          } >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+  privileged:
+    needs: attacker
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          EVIL: ${{ needs.attacker.outputs.val }}
+        run: |
+          echo "EVIL=[$EVIL]"
+          echo "== full outputs json =="
+          echo '${{ toJSON(needs.attacker.outputs) }}'
