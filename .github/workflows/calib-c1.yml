@@ -9,7 +9,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: craft zip with traversal entry
+      - name: craft zips with traversal entries
         run: |
           python3 -c "
           import zipfile
@@ -17,12 +17,18 @@ jobs:
           z.writestr('../c1-canary.txt', 'C1-CANARY-PWNED\n')
           z.writestr('dir/normal.txt', 'benign\n')
           z.close()
-          print('namelist:', [n for n in z.namelist()])
+          z2 = zipfile.ZipFile('c1abs.zip','w')
+          z2.writestr('/tmp/c1-abs-canary.txt', 'C1-ABS-PWNED\n')
+          z2.writestr('dir/normal.txt', 'benign\n')
+          z2.close()
+          print('zips built')
           "
       - uses: actions/upload-artifact@v4
         with:
           name: c1-payload
-          path: c1.zip
+          path: |
+            c1.zip
+            c1abs.zip
   privileged:
     needs: attacker
     runs-on: ubuntu-latest
@@ -36,20 +42,28 @@ jobs:
           path: dl/
       - name: extraction gauntlet
         run: |
+          set +e
           echo "== downloaded =="
           ls -la dl/
-          Z="$GITHUB_WORKSPACE/dl/c1.zip"
-          echo "== namelist =="
-          python3 -c "import zipfile;[print(repr(n)) for n in zipfile.ZipFile('$Z').namelist()]"
-          mkdir -p out-unzip out-py out-bsdtar out-7z
-          echo "== unzip =="
-          unzip -d out-unzip "$Z" 2>&1; echo "exit=$?"
-          echo "== python zipfile =="
-          (cd out-py && python3 -m zipfile -e "$Z" . 2>&1); echo "exit=$?"
-          echo "== bsdtar =="
-          (cd out-bsdtar && bsdtar -xf "$Z" 2>&1); echo "exit=$?"
-          echo "== 7z =="
-          (cd out-7z && 7z x "$Z" 2>&1 | tail -4); echo "exit=$?"
+          W="$GITHUB_WORKSPACE"
+          for Z in "$W/dl/c1.zip" "$W/dl/c1abs.zip"; do
+            echo "########## $Z ##########"
+            python3 -c "import zipfile;[print(repr(n)) for n in zipfile.ZipFile('$Z').namelist()]"
+            mkdir -p out-unzip out-py out-bsdtar out-7z out-zipfl
+            echo "== unzip -d out-unzip =="
+            unzip -d out-unzip "$Z" 2>&1; echo "exit=$?"
+            echo "== python zipfile =="
+            (cd out-py && python3 -m zipfile -e "$Z" . 2>&1); echo "exit=$?"
+            echo "== bsdtar =="
+            (cd out-bsdtar && bsdtar -xf "$Z" 2>&1); echo "exit=$?"
+            echo "== 7z =="
+            (cd out-7z && 7z x "$Z" 2>&1 | tail -4); echo "exit=$?"
+            echo "== python ZipFile.extractall =="
+            (cd out-zipfl && python3 -c "import zipfile; zipfile.ZipFile('$Z').extractall()"; echo "exit=$?")
+          done
           echo "== canary sweep =="
           find /home/runner -name 'c1-canary.txt' 2>/dev/null
-          ls -la
+          find /home/runner -name 'c1-abs-canary.txt' 2>/dev/null
+          ls /tmp/ | head -20
+          echo "== workspace root =="
+          ls -la "$W"
