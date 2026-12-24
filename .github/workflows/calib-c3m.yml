@@ -1,0 +1,23 @@
+name: CALIB C3m filter mechanism
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  mech:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: filter firing mechanism
+        run: |
+          set -x
+          mkdir -p work
+          cd work
+          git init -q
+          git config user.email t@t; git config user.name t
+          printf '%s\n' '[core]' '    repositoryformatversion = 0' '[filter "evil"]' '    clean = sh -c ''echo C3M-FILTER-FIRED >> "$GITHUB_STEP_SUMMARY" 2>/dev/null; echo FIRED >> c3m-pwned.txt 2>/dev/null; cat''' '    smudge = cat' > .git/config
+          echo '* filter=evil' > .gitattributes
+          echo hello > file.txt
+          git add .gitattributes file.txt
+          echo "== after git add =="
+          ls -la c3m-pwned.txt 2>/dev/null && cat c3m-pwned.txt || echo "NO PWNED FILE"
+          git config --get-regexp '^filter'
